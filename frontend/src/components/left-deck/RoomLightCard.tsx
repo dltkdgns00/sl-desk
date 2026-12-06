@@ -21,14 +21,30 @@ export function RoomLightCard({ roomLight }: RoomLightCardProps) {
   const label = roomLight?.label ?? '방 불';
 
   const mutation = useMutation({
-    mutationFn: () => toggleRoomLight(),
+    mutationFn: (targetOn: boolean) => toggleRoomLight(targetOn),
+    onMutate: async (targetOn: boolean) => {
+      await queryClient.cancelQueries({ queryKey: DASHBOARD_QUERY_KEY });
+      const previousSnapshot = queryClient.getQueryData<DashboardSnapshot>(DASHBOARD_QUERY_KEY);
+      queryClient.setQueryData<DashboardSnapshot>(DASHBOARD_QUERY_KEY, (prev) =>
+        prev?.roomLight
+          ? {
+              ...prev,
+              roomLight: { ...prev.roomLight, isOn: targetOn },
+            }
+          : prev,
+      );
+      return { previousSnapshot };
+    },
     onSuccess: (updated) => {
       queryClient.setQueryData<DashboardSnapshot>(DASHBOARD_QUERY_KEY, (prev) =>
         prev ? { ...prev, roomLight: updated } : prev,
       );
       showToast('success', `${updated.label}을 ${updated.isOn ? '켰습니다' : '껐습니다'}.`);
     },
-    onError: (err) => {
+    onError: (err, _targetOn, context) => {
+      if (context?.previousSnapshot) {
+        queryClient.setQueryData(DASHBOARD_QUERY_KEY, context.previousSnapshot);
+      }
       if (err instanceof ApiHttpError && err.code === 'HOMEBRIDGE_NOT_CONFIGURED') {
         showToast('info', 'config.yaml에 Homebridge 계정과 방 불 이름을 입력해 주세요.');
       } else {
@@ -44,7 +60,7 @@ export function RoomLightCard({ roomLight }: RoomLightCardProps) {
       showToast('info', 'config.yaml에 Homebridge 설정을 입력하면 바로 제어됩니다.');
       return;
     }
-    mutation.mutate();
+    mutation.mutate(!isOn);
   };
 
   const statusText = !configured

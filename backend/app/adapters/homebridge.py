@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 import httpx
@@ -29,6 +30,7 @@ class HomebridgeLightController:
         self._resolved_name: str | None = None
         self._online: bool = False
         self._is_on: bool = False
+        self._last_control_mono: float = 0.0
         self._updated_at = utc_now()
 
     def is_configured(self) -> bool:
@@ -52,8 +54,8 @@ class HomebridgeLightController:
 
     def _timeout(self) -> httpx.Timeout:
         total = max(0.8, self._cfg.timeout_sec)
-        connect = min(0.8, total * 0.55)
-        read = max(0.5, total - connect)
+        connect = min(1.0, max(0.8, total * 0.5))
+        read = max(2.5, total)
         return httpx.Timeout(connect=connect, read=read, write=0.5, pool=0.5)
 
     def _base_url(self) -> str:
@@ -180,7 +182,8 @@ class HomebridgeLightController:
                     or (matched.get("accessoryInformation") or {}).get("Name")
                     or self._cfg.accessory_name
                 )
-                self._is_on = self._extract_on_value(matched)
+                if time.monotonic() - self._last_control_mono >= 6.0:
+                    self._is_on = self._extract_on_value(matched)
                 self._online = True
                 self._updated_at = utc_now()
         except Exception:
@@ -207,7 +210,9 @@ class HomebridgeLightController:
                     transport=transport,
                     trust_env=False,
                 ) as client:
-                    if not self._resolved_unique_id or on is None:
+                    recent_control = (time.monotonic() - self._last_control_mono) < 6.0
+                    need_lookup = (not self._resolved_unique_id) or (on is None and not recent_control)
+                    if need_lookup:
                         acc_resp = await self._request_with_auth(client, "GET", "/api/accessories")
                         if acc_resp.status_code >= 400:
                             raise HomebridgeError(
@@ -245,6 +250,7 @@ class HomebridgeLightController:
                         )
 
                     self._is_on = target_on
+                    self._last_control_mono = time.monotonic()
                     self._online = True
                     self._updated_at = utc_now()
                     return self.get_state()

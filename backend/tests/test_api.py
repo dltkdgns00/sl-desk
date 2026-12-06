@@ -315,6 +315,13 @@ def test_homebridge_light_not_configured_and_toggle(tmp_path: Path) -> None:
         assert payload["isOn"] is True
         assert ("PUT", "/api/accessories/light-1") in calls
 
+        # 명시적 목표 상태(on=False) 요청 시 GET /api/accessories 재조회 없이 즉시 PUT 전송
+        calls.clear()
+        res_off = client.post("/api/homebridge/light", json={"on": False})
+        assert res_off.status_code == 200
+        assert res_off.json()["isOn"] is False
+        assert calls == [("PUT", "/api/accessories/light-1")]
+
 
 async def test_calendar_webcal_multi_source_and_nodes_refresh(tmp_path: Path) -> None:
     now_local = datetime.now(timezone(timedelta(hours=9)))

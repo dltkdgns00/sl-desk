@@ -31,10 +31,10 @@ export function LandscapeShell({ left, center, right }: LandscapeShellProps) {
 
   return (
     <main
-      className="relative h-dvh w-dvw overflow-hidden bg-[var(--bg-canvas)]"
+      className="relative h-full w-full overflow-hidden bg-[var(--bg-canvas)]"
       style={{
         paddingTop: '6px',
-        paddingBottom: '6px',
+        paddingBottom: 'max(6px, env(safe-area-inset-bottom))',
         paddingLeft: 'max(10px, env(safe-area-inset-left))',
         paddingRight: 'max(10px, env(safe-area-inset-right))',
       }}
