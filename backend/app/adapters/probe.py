@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import socket
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -33,6 +34,14 @@ def _get_local_ips() -> frozenset[str]:
                 s.connect((target, 80))
                 ips.add(s.getsockname()[0])
         except OSError:
+            pass
+
+    if sys.platform.startswith("linux"):
+        try:
+            out = subprocess.check_output(["hostname", "-I"], text=True, timeout=1.0)
+            for token in out.split():
+                ips.add(token.strip().lower())
+        except Exception:
             pass
     return frozenset(ips)
 
