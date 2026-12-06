@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg-canvas: #000000;
+  --bg-surface-1: #101013;
+  --bg-surface-2: #17171c;
+  --bg-surface-elevated: #1e1e26;
+  --bg-interactive-pressed: #262730;
+  --border-subtle: #22222a;
+
+  --text-primary: #f2f4f6;
+  --text-secondary: #b0b8c1;
+  --text-tertiary: #6b7684;
+
+  --accent-primary: #3182f6;
+  --accent-primary-soft: #1b2b48;
+
+  --status-online: #00c471;
+  --status-booting: #ff9f0a;
+  --status-offline: #f04452;
+  --status-inactive: #4e5968;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  width: 100dvw;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.tds-btn {
+  min-height: 48px;
+  transition: transform 80ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out;
+  cursor: pointer;
+}
+
+.tds-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.tds-btn:disabled {
+  cursor: not-allowed;
+}
+
+/* 바텀 시트 내부 목록 스크롤 허용 영역 (메인 대시보드는 스크롤 금지) */
+.sheet-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}

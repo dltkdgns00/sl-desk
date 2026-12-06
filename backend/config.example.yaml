@@ -1,0 +1,118 @@
+# sl-desk 백엔드 설정 예시 파일
+# 실제 배포 시 config.yaml로 복사하거나 SLDESK_CONFIG 환경변수로 경로를 지정하십시오.
+
+server:
+  host: "127.0.0.1"
+  port: 8080
+  timezone: "Asia/Seoul"
+
+security:
+  # 로컬 LAN 및 WireGuard VPN 대역만 접근 허용
+  allowed_cidrs:
+    - "127.0.0.1/32"
+    - "::1/128"
+    - "192.168.1.0/24"
+    - "10.10.0.0/24"
+  # CORS 허용 오리진 (동일 오리진 Caddy 서빙 시 추가 불필요)
+  cors_origins:
+    - "http://localhost:5173"
+    - "http://127.0.0.1:5173"
+  # 선택적 4~6자리 기기 PIN (빈 문자열이면 인증 비활성화)
+  device_pin: ""
+
+monitor:
+  model: "LG 32UN650"
+  host: "192.168.1.10"
+  port: 55777
+  name_like: "LG"
+  connect_timeout_sec: 0.8
+  read_timeout_sec: 0.7
+  debounce_sec: 1.5
+  # [윈도우 전환 모드] 복합 매크로 실행 시 전환할 타겟 포트 ID
+  macro_windows_input: "dp"
+  inputs:
+    - id: "dp"
+      label: "Windows"
+      sublabel: "DP"
+      vcp_value: 208
+    - id: "hdmi2"
+      label: "MacBook"
+      sublabel: "HDMI 2"
+      vcp_value: 145
+    - id: "hdmi1"
+      label: "AUX"
+      sublabel: "HDMI 1"
+      vcp_value: 144
+
+windows:
+  host: "192.168.1.11"
+  mac: "AA:BB:CC:DD:EE:FF"
+  broadcast_ip: "192.168.1.255"
+  wol_port: 9
+  # 기존 Flask WOL 서버 엔드포인트가 있다면 지정 (예: http://192.168.1.15:5000/wol)
+  legacy_flask_wol_url: ""
+  tcp_probe_ports: [445, 135, 3389]
+  boost_poll_sec: 3
+  boost_duration_sec: 60
+
+# 홈랩 헬스체크 대상 노드 4종
+nodes:
+  - id: "host"
+    name: "homelab-host"
+    host: "192.168.1.20"
+    tcp_ports: [22]
+    is_local: false
+  - id: "rpi"
+    name: "rpi-hub"
+    host: "192.168.1.15"
+    tcp_ports: [22]
+    is_local: false
+  - id: "vpn"
+    name: "vpn-gw"
+    host: "10.10.0.1"
+    tcp_ports: []
+    is_local: false
+  - id: "windows"
+    name: "Windows PC"
+    host: "192.168.1.11"
+    tcp_ports: [445, 135, 3389]
+    is_local: false
+
+ai_providers:
+  - provider_id: "agy-gemini"
+    display_name: "Gemini"
+    window_hours: 5.0
+    token_budget: 5350000
+  - provider_id: "agy-claude"
+    display_name: "Claude · GPT"
+    window_hours: 5.0
+    token_budget: 2700000
+
+homebridge:
+  enabled: false
+  base_url: "http://192.168.1.15:8581"
+  username: ""
+  password: ""
+  accessory_name: "방 불"
+  unique_id: ""
+  label: "방 불"
+  timeout_sec: 1.5
+
+calendar:
+  # [권장] Apple iCloud CalDAV — Apple ID + 앱 전용 암호로 모든 iCloud 캘린더 및 색상을 한꺼번에 동기화
+  caldav:
+    enabled: false
+    url: "https://caldav.icloud.com"
+    username: ""
+    app_password: ""
+    include_calendars: []
+    exclude_calendars: ["Tasks", "Reminders", "미리 알림"]
+  ics_url: ""
+  sources: []
+  refresh_minutes: 15
+  upcoming_days: 7
+  timezone: "Asia/Seoul"
+
+storage:
+  db_path: "./data/sldesk.db"
+  ics_cache_path: "./data/calendar_cache.ics"

@@ -1,0 +1,11 @@
+{
+  "sl-desk-quota-sync": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ../scripts/agy_quota_sync.py",
+        "timeout": 3
+      }
+    ]
+  }
+}

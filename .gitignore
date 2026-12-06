@@ -1,0 +1,22 @@
+# Python
+backend/.venv/
+backend/data/
+backend/config.yaml
+data/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+.pnpm-store/
+*.tsbuildinfo
+
+# Env & Secrets
+.env
+.env.*
+
+# OS & Editor
+.DS_Store
+*.log
