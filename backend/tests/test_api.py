@@ -481,3 +481,27 @@ async def test_icloud_caldav_multi_calendar_discovery_and_colors(tmp_path: Path)
     church_evt = next(e for e in upcoming if e.calendarName == "교회")
     assert church_evt.color == "#FF9500"
     assert len(svc.get_preview_events(limit=3)) == 2
+
+
+def test_windows_shutdown_not_configured_and_success(tmp_path: Path) -> None:
+    cfg_empty = _make_test_config(tmp_path)
+    app_empty = create_app(cfg_empty, enable_scheduler=False)
+    with TestClient(app_empty) as client:
+        res = client.post("/api/power/shutdown")
+        assert res.status_code == 400
+        assert res.json()["code"] == "SHUTDOWN_NOT_CONFIGURED"
+
+    called: list[tuple[str, str]] = []
+
+    def wol_handler(request: httpx.Request) -> httpx.Response:
+        called.append((request.method, str(request.url)))
+        return httpx.Response(200, json={"ok": True})
+
+    cfg = _make_test_config(tmp_path)
+    cfg.windows.shutdown_url = "https://wol.example.com/pc/off?token=demo"
+    app = create_app(cfg, enable_scheduler=False, wol_transport=httpx.MockTransport(wol_handler))
+    with TestClient(app) as client:
+        res = client.post("/api/power/shutdown")
+        assert res.status_code == 200
+        assert res.json()["state"] == "OFFLINE"
+        assert called == [("GET", "https://wol.example.com/pc/off?token=demo")]

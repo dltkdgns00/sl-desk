@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Power, RotateCw, Zap } from 'lucide-react';
-import { runDesktopModeMacro, sendWolPacket } from '../../api/client';
+import { runDesktopModeMacro, sendWolPacket, shutdownWindowsPc } from '../../api/client';
 import { DASHBOARD_QUERY_KEY } from '../../hooks/useDashboardQuery';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useUIStore } from '../../stores/useUIStore';
@@ -23,6 +23,7 @@ export function WindowsPowerCard({ windowsPower, pcName }: WindowsPowerCardProps
   const showToast = useUIStore((s) => s.showToast);
 
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [confirmShutdown, setConfirmShutdown] = useState(false);
 
   const serverState = windowsPower?.state ?? 'OFFLINE';
   const isBooting =
@@ -32,6 +33,18 @@ export function WindowsPowerCard({ windowsPower, pcName }: WindowsPowerCardProps
       Date.now() < optimisticBootUntil);
 
   const effectiveState = isBooting ? 'BOOTING' : serverState;
+
+  useEffect(() => {
+    if (!confirmShutdown) return;
+    const timer = window.setTimeout(() => setConfirmShutdown(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [confirmShutdown]);
+
+  useEffect(() => {
+    if (effectiveState !== 'ONLINE') {
+      setConfirmShutdown(false);
+    }
+  }, [effectiveState]);
 
   useEffect(() => {
     if (effectiveState !== 'BOOTING') {
@@ -117,6 +130,29 @@ export function WindowsPowerCard({ windowsPower, pcName }: WindowsPowerCardProps
     },
   });
 
+  const shutdownMutation = useMutation({
+    mutationFn: () => shutdownWindowsPc(),
+    onMutate: () => {
+      setConfirmShutdown(false);
+      setOptimisticBootUntil(null);
+    },
+    onSuccess: (updated) => {
+      showToast('info', `${displayName} 종료 신호를 보냈습니다.`);
+      queryClient.setQueryData<DashboardSnapshot>(DASHBOARD_QUERY_KEY, (prev) =>
+        prev
+          ? {
+              ...prev,
+              windowsPower: updated,
+            }
+          : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEY });
+    },
+    onError: (err) => {
+      showToast('error', err instanceof Error ? err.message : 'PC 종료 요청에 실패했습니다.');
+    },
+  });
+
   const badgeStyle =
     effectiveState === 'ONLINE'
       ? 'bg-[#0C2B1D] text-[var(--status-online)]'
@@ -146,14 +182,24 @@ export function WindowsPowerCard({ windowsPower, pcName }: WindowsPowerCardProps
         <div className="flex gap-1.5">
           <button
             type="button"
-            disabled={wolMutation.isPending || effectiveState === 'BOOTING' || effectiveState === 'ONLINE'}
+            disabled={wolMutation.isPending || shutdownMutation.isPending || effectiveState === 'BOOTING'}
             onClick={() => {
               haptic(12);
+              if (effectiveState === 'ONLINE') {
+                if (!confirmShutdown) {
+                  setConfirmShutdown(true);
+                  return;
+                }
+                shutdownMutation.mutate();
+                return;
+              }
               wolMutation.mutate();
             }}
             className={`tds-btn flex h-[44px] !min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[12px] border px-2 text-[13px] font-semibold ${
               effectiveState === 'ONLINE'
-                ? 'border-[#163B2A] bg-[#0C2B1D] text-[var(--status-online)]'
+                ? confirmShutdown
+                  ? 'border-[var(--status-offline)] bg-[#3B1218] text-white'
+                  : 'border-[#472026] bg-[#1F1013] text-[#FF7B85] active:bg-[#2E1418]'
                 : effectiveState === 'BOOTING'
                   ? 'border-[#4D380E] bg-[#2B2008] text-[var(--status-booting)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface-2)] text-[var(--text-primary)] active:bg-[var(--bg-interactive-pressed)]'
@@ -161,11 +207,15 @@ export function WindowsPowerCard({ windowsPower, pcName }: WindowsPowerCardProps
           >
             <Power className="h-4 w-4 shrink-0" />
             <span className="truncate">
-              {effectiveState === 'ONLINE'
-                ? '가동 중'
-                : effectiveState === 'BOOTING'
-                  ? `부팅 중 ${elapsedSec}s`
-                  : `${displayName} 켜기`}
+              {shutdownMutation.isPending
+                ? '종료 신호 전송 중...'
+                : effectiveState === 'ONLINE'
+                  ? confirmShutdown
+                    ? '한 번 더 탭하여 끄기'
+                    : `${displayName} 끄기`
+                  : effectiveState === 'BOOTING'
+                    ? `부팅 중 ${elapsedSec}s`
+                    : `${displayName} 켜기`}
             </span>
           </button>
 

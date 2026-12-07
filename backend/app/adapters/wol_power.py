@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import socket
 from datetime import datetime, timedelta
 
@@ -8,6 +9,14 @@ import httpx
 from ..config import WindowsConfig
 from ..db import utc_now
 from ..schemas import PowerState, WindowsPowerStatus
+
+
+class WindowsPowerError(Exception):
+    def __init__(self, status_code: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.code = code
+        self.message = message
 
 
 def build_magic_packet(mac_address: str) -> bytes:
@@ -112,4 +121,59 @@ class WindowsPowerManager:
         if self._state != "ONLINE":
             self._state = "BOOTING"
             self._boost_until = now + timedelta(seconds=self._cfg.boost_duration_sec)
+        return self.get_status()
+
+    async def trigger_shutdown(
+        self,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> WindowsPowerStatus:
+        target_url = self._cfg.shutdown_url.strip()
+        if not target_url:
+            raise WindowsPowerError(
+                400,
+                "SHUTDOWN_NOT_CONFIGURED",
+                "config.yaml의 windows.shutdown_url이 설정되어 있지 않습니다.",
+            )
+
+        try:
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(connect=2.0, read=4.0, write=1.0, pool=1.0),
+                transport=transport,
+                follow_redirects=True,
+                trust_env=False,
+            ) as client:
+                resp = await client.get(target_url)
+                if resp.status_code == 405:
+                    resp = await client.post(target_url)
+                if resp.status_code >= 400:
+                    raise WindowsPowerError(
+                        502,
+                        "SHUTDOWN_FAILED",
+                        f"PC 종료 요청이 실패했습니다. (HTTP {resp.status_code})",
+                    )
+        except WindowsPowerError:
+            raise
+        except (
+            asyncio.TimeoutError,
+            httpx.ConnectTimeout,
+            httpx.ReadTimeout,
+            httpx.ConnectError,
+            httpx.NetworkError,
+        ) as exc:
+            raise WindowsPowerError(
+                504,
+                "SHUTDOWN_UNREACHABLE",
+                "PC 종료 서버에 연결할 수 없습니다. (타임아웃)",
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise WindowsPowerError(
+                502,
+                "SHUTDOWN_FAILED",
+                f"PC 종료 요청 중 오류가 발생했습니다: {exc}",
+            ) from exc
+
+        self._consecutive_failures = 0
+        self._boost_until = None
+        self._state = "OFFLINE"
         return self.get_status()

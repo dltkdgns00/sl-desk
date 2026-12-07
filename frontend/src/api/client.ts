@@ -10,6 +10,7 @@ import type {
   NodeStatus,
   RoomLightState,
   ScheduleEvent,
+  WindowsPowerStatus,
 } from '../types/api';
 
 export class ApiHttpError extends Error {
@@ -125,6 +126,16 @@ export function sendWolPacket(): Promise<{ state: string; boostPollSec: number; 
     method: 'POST',
     body: JSON.stringify({ target: 'windows' }),
   });
+}
+
+export function shutdownWindowsPc(): Promise<WindowsPowerStatus> {
+  return requestJson<WindowsPowerStatus>(
+    '/api/power/shutdown',
+    {
+      method: 'POST',
+    },
+    5000,
+  );
 }
 
 export function runDesktopModeMacro(monitorTarget?: MonitorSourceId): Promise<MacroResult> {

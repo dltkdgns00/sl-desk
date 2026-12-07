@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from ..adapters.betterdisplay import MonitorError
 from ..adapters.homebridge import HomebridgeError
+from ..adapters.wol_power import WindowsPowerError
 from ..db import utc_now
 from ..schemas import (
     MacroDesktopRequest,
@@ -16,6 +17,7 @@ from ..schemas import (
     MonitorSwitchRequest,
     RoomLightState,
     RoomLightToggleRequest,
+    WindowsPowerStatus,
     WolRequest,
     WolResponse,
 )
@@ -55,6 +57,23 @@ async def send_wol_packet(request: Request, body: WolRequest | None = None):
         boostDurationSec=ctx.cfg.windows.boost_duration_sec,
         wolSentAt=win_status.wolSentAt or utc_now(),
     )
+
+
+@router.post("/power/shutdown", response_model=WindowsPowerStatus)
+async def shutdown_windows_pc(request: Request):
+    ctx = request.app.state.ctx
+    try:
+        return await ctx.windows_mgr.trigger_shutdown(transport=ctx.wol_transport)
+    except WindowsPowerError as err:
+        return JSONResponse(
+            status_code=err.status_code,
+            content={
+                "code": err.code,
+                "message": err.message,
+                "detail": None,
+                "timestamp": utc_now().isoformat(),
+            },
+        )
 
 
 @router.post("/macro/desktop-mode", response_model=MacroResult)

@@ -66,6 +66,7 @@ class WindowsConfig(BaseModel):
     broadcast_ip: str = "192.168.1.255"
     wol_port: int = 9
     legacy_flask_wol_url: str = ""
+    shutdown_url: str = ""
     tcp_probe_ports: list[int] = Field(default_factory=lambda: [445, 135, 3389])
     boost_poll_sec: int = 3
     boost_duration_sec: int = 60
@@ -192,6 +193,8 @@ def load_config(config_path: str | Path | None = None) -> AppConfig:
         cfg.calendar.caldav.username = os.environ["SLDESK_ICLOUD_USER"]
     if os.getenv("SLDESK_ICLOUD_APP_PASSWORD") is not None:
         cfg.calendar.caldav.app_password = os.environ["SLDESK_ICLOUD_APP_PASSWORD"]
+    if os.getenv("SLDESK_WINDOWS_SHUTDOWN_URL") is not None:
+        cfg.windows.shutdown_url = os.environ["SLDESK_WINDOWS_SHUTDOWN_URL"]
 
     # 상대 저장소 경로를 backend 루트 기준 절대 경로로 정규화
     db_p = Path(cfg.storage.db_path)

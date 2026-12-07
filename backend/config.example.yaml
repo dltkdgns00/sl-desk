@@ -51,6 +51,8 @@ windows:
   wol_port: 9
   # 기존 Flask WOL 서버 엔드포인트가 있다면 지정 (예: http://192.168.1.15:5000/wol)
   legacy_flask_wol_url: ""
+  # 원격 PC 종료(Sleep/Shutdown) 웹훅 URL이 있다면 지정 (예: https://wol.example.com/pc/off?token=...)
+  shutdown_url: ""
   tcp_probe_ports: [445, 135, 3389]
   boost_poll_sec: 3
   boost_duration_sec: 60
